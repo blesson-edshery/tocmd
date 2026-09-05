@@ -1,0 +1,5 @@
+# ignore compiled build
+tocmd
+
+# local storage file
+data/tasks.json
