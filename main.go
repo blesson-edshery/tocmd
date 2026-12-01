@@ -16,8 +16,6 @@ type stats struct {
 
 type App struct {
 	tasks []app.Task
-	stats stats
-	settings app.Settings
 }
 
 type userArg struct {

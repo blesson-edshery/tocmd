@@ -1,7 +1,6 @@
 package app
 
 type urgency int
-type tableType int
 type editOptions int
 type filterOptions int
 type sortOptions int
@@ -10,11 +9,6 @@ const (
 	Low urgency = iota
 	Medium
 	High
-)
-
-const (
-	TaskTable tableType = iota
-	GroupTable
 )
 
 const (
@@ -49,20 +43,6 @@ type TaskFilter struct {
 type table struct {
 	headers []string
 	rows [][]string
-	tabletype tableType
-}
-
-type Settings struct {
-	autoDelete bool
-	taskFocus bool
-	colours CLIcolours
-	commands Commands
-}
-
-type CLIcolours struct {
-	lowUrge int
-	medUrge int
-	highUrge int
 }
 
 type Commands struct {
@@ -74,5 +54,4 @@ type Commands struct {
 	clear string
 	randomTask string
 	help string
-	stat string
 }

@@ -182,8 +182,3 @@ func listFilter[T any](list []T, predicate func(T) bool) []T {
 func Help() {
 
 }
-
-// task completion stats for today / this week
-func Stats() {
-
-}
