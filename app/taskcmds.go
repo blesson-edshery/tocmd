@@ -3,6 +3,7 @@ package app
 import (
 	// TODO: delete fmt
 	"cmp"
+	"errors"
 	"fmt"
 	"math/rand"
 	"os"
@@ -10,15 +11,56 @@ import (
 	"strconv"
 	"strings"
 	"text/tabwriter"
-	"tocmd/data"
 )
+
+type CommandFunc func(list *[]Task, args []string) error
+
+var commands = map[string]CommandFunc{
+	"x": func(list *[]Task, args []string) error {
+		if (len(args) < 1) { return errors.New("usage: x <taskId>") }
+		id, err := strconv.Atoi(args[0])
+		if (err != nil) { return fmt.Errorf("invalid task ID: %w", err)}
+		CompleteTask(id, list)
+		return nil
+	},
+
+	"a": func(list *[]Task, args []string) error { return nil },
+	"l": func(list *[]Task, args []string) error { return nil },
+	
+	"p": func(list *[]Task, args []string) error {
+		fmt.Println(PeekTasks(*list)); 
+		return nil
+	},
+	
+	"d": func(list *[]Task, args []string) error {
+		if (len(args) < 1) { return errors.New("usage: d <taskId>") }
+		id, err := strconv.Atoi(args[0])
+		if (err != nil) { return fmt.Errorf("invalid task ID: %w", err)}
+		DeleteTask(id, list)
+		return nil
+	},
+
+	"clear": func(list *[]Task, args []string) error {
+		if (len(args) < 1) { return errors.New("usage: c <taskId>") }
+		// TODO: get the actual boolean argument
+		ClearAllTasks(list, true)
+		fmt.Println("Cleared tasks")
+		return nil
+	},
+
+	"v": func(list *[]Task, args []string) error {
+		PrintTableToConsole(CreateTaskTable(*list))
+		return nil
+	},
+
+	"u": func(list *[]Task, args []string) error { return nil },
+}
 
 // add 'a'
 // "flag" to set urgency (-urg) like medium (yellow text) or high (red text)
 func AddTask(taskName string, urge urgency, list *[]Task) {
 	task := createTask(len(*list), taskName, urge)
 	*list = append(*list, task)
-	data.SaveFile()
 }
 
 // "complete" or "done"
@@ -29,15 +71,14 @@ func CompleteTask(targetId int, list *[]Task) {
 		fmt.Printf("Throw no task found error here")
 	}
 	(*list)[targetId].completed = true
-	data.SaveFile()
 }
 
 // peek - next n items in list numerically and with highest priority,
-func PeekTasks(list []Task, num int) []Task {
-	return list[:num]
+func PeekTasks(list []Task) Task {
+	return list[0];
 }
 
-// list
+// TODO: view task table in console, default view is pending tasks only (sorting?)
 // ls or v or "view" or "list"
 // as enum "today" (-to), "tomorrow" (-tom), or by group (-group_name)
 func ListTasks(taskList []Task, filter TaskFilter, sort *sortOptions) {
@@ -71,21 +112,26 @@ func DeleteTask(targetId int, list *[]Task) {
 		fmt.Printf("Throw no task found error here")
 	}
 	*list = slices.Delete(*list, targetId, targetId+1)
-	data.SaveFile()
 }
 
+// For safety, by default it should delete only completed tasks
 func ClearAllTasks(list *[]Task, completedOnly bool) {
 	if completedOnly {
 		*list = filterListCompleted(*list)
 	} else {
 		*list = []Task{}
 	}
-	data.SaveFile()
 }
 
-// HELPER FUNCTIONS
+// This allows to revert to previous state. At present for simplicity's sake, we do not undo further than one action.
+// We'd need a backup list of the state of the app's task list
+// TODO: This function (signature) needs to be reworked to fit into the command map
+func undoAction(list *[]Task, backup *[]Task) {
+	*list = *backup
+}
 
 // TODO: Implement table printing to console.
+// Print the task table to the console, as originally added to the list.
 func PrintTableToConsole(table table) {
 	fmt.Print("\n")
 	writer := tabwriter.NewWriter(os.Stdout, 10, 0, 2, ' ', 0)
@@ -99,6 +145,8 @@ func PrintTableToConsole(table table) {
 	writer.Flush()
 }
 
+// HELPER FUNCTIONS
+
 func CreateTaskTable(list []Task) table {
 	var outputTable table
 	outputTable.headers = []string{"Status", "ID", "Name", "Urgency"}
@@ -107,15 +155,12 @@ func CreateTaskTable(list []Task) table {
 		if task.completed {
 			completionStatus = "[X]"
 		}
-		outputTable.rows = append(outputTable.rows, []string{completionStatus, strconv.Itoa(task.Id), task.name, getTaskUrgency(task.urge)})
+		outputTable.rows = append(outputTable.rows, []string{completionStatus, strconv.Itoa(task.Id), task.name, getUrgencyString(task.urge)})
 	}
 
 	return outputTable
 }
 
-// func CreateGroupTable(groups []string) {
-
-// }
 
 // return random task ID between 0 and size - 1
 func GetRandomTaskId(list []Task) int {
@@ -126,7 +171,7 @@ func createTask(Id int, name string, urge urgency) Task {
 	return Task{Id: Id, name: name, completed: false, urge: urge}
 }
 
-func getTaskUrgency(u urgency) string {
+func getUrgencyString(u urgency) string {
 	switch u {
 	case Medium:
 		return "Medium"
